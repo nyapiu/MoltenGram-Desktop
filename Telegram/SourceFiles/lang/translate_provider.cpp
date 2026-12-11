@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "history/history_item.h"
+#include "lang/translate_molten_provider.h"
 #include "lang/translate_mtproto_provider.h"
 #include "lang/translate_url_provider.h"
 #include "exd/exd_config.h"
@@ -34,7 +35,21 @@ namespace Ui {
 
 std::unique_ptr<TranslateProvider> CreateTranslateProvider(
 		not_null<Main::Session*> session) {
-	if (Exd::Int(u"translate_provider"_q) == 1) {
+if (const auto choice = Exd::Int(u"translate_provider"_q);
+	choice >= 2 && choice <= 4) {
+	// 0 = Telegram, 1 = Google (below), 2 = DeepL, 3 = Yandex, 4 = LLM.
+	// A missing key / bad URL returns nullptr and the built-in
+	// fallback order below is kept untouched. Values outside 0..4
+	// (hand-edited config) also fall through to that order.
+		const auto kind = (choice == 2)
+			? MoltenTranslateProviderKind::DeepL
+			: (choice == 3)
+			? MoltenTranslateProviderKind::Yandex
+			: MoltenTranslateProviderKind::OpenAICompatible;
+		if (auto provider = CreateMoltenTranslateProvider(kind)) {
+			return provider;
+		}
+	} else if (choice == 1) {
 		return CreateUrlTranslateProvider(u"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%t&dt=t&q=%q"_q);
 	}
 	const auto urlTemplate = OptionTranslateUrlTemplate.value();

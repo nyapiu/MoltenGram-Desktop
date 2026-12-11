@@ -1979,6 +1979,114 @@ void PartGeneral1(SectionBuilder &builder) {
 	}
 }
 
+void AddTranslateProviderKeys(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	const auto showEditor = [=](
+			const QString &configKey,
+			Phrase rowTitle,
+			Phrase rowPlaceholder) {
+		if (!controller) {
+			return;
+		}
+		controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+			box->setTitle(rpl::single(rowTitle(tr::now)));
+			box->setWidth(st::boxWideWidth);
+			box->addTopButton(st::boxTitleClose, [=] {
+				box->closeBox();
+			});
+			const auto container = box->verticalLayout();
+			Ui::AddSkip(container, 8);
+			const auto field = container->add(object_ptr<Ui::InputField>(
+				container,
+				st::defaultInputField,
+				rpl::single(rowPlaceholder(tr::now)),
+				Exd::String(configKey)));
+			field->setMaxLength(4096);
+			Ui::AddSkip(container, 12);
+			box->addButton(tr::lng_settings_save(), [=] {
+				Exd::Config::Instance().setString(
+					configKey,
+					field->getLastText().trimmed());
+				box->closeBox();
+			});
+			box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+			box->setFocusCallback([=] { field->setFocusFast(); });
+		}));
+	};
+	const auto addField = [&](
+			const QString &configKey,
+			Phrase rowTitle,
+			Phrase rowPlaceholder,
+			bool secret) {
+		builder.addButton({
+			.id = u"exd/"_q + configKey,
+			.title = rowTitle,
+			.st = &st::settingsButtonNoIcon,
+			.label = Exd::Config::Instance().stringChanges(configKey)
+				| rpl::map([=](const QString &value) {
+					// Secrets are never rendered in full, only a hint.
+					if (value.isEmpty()) {
+						return tr::lng_exd_translate_none(tr::now);
+					}
+					return secret
+						? (QString(4, QChar(0x2022))
+							+ value.right(4))
+						: value;
+				}),
+			.onClick = [=] {
+				showEditor(configKey, rowTitle, rowPlaceholder);
+			},
+		});
+	};
+
+	builder.addSkip();
+	builder.addSubsectionTitle(rpl::single(QString(u"DeepL"_q)));
+	builder.card([&] {
+		addField(
+			u"ai_translate_deepl_key"_q,
+			tr::lng_exd_translate_deepl_key,
+			tr::lng_exd_translate_deepl_key,
+			true);
+		AddChoice(
+			builder,
+			u"ai_translate_deepl_formality"_q,
+			tr::lng_exd_translate_deepl_formality,
+			{
+				&tr::lng_exd_translate_formality_default,
+				&tr::lng_exd_translate_formality_less,
+				&tr::lng_exd_translate_formality_more,
+			});
+	});
+	AddAbout(builder, tr::lng_exd_translate_deepl_key_about());
+
+	builder.addSkip();
+	builder.addSubsectionTitle(rpl::single(QString(u"Yandex"_q)));
+	AddAbout(builder, tr::lng_exd_translate_yandex_about());
+
+	builder.addSkip();
+	builder.addSubsectionTitle(rpl::single(QString(u"LLM"_q)));
+	builder.card([&] {
+		addField(
+			u"ai_translate_llm_key"_q,
+			tr::lng_exd_translate_llm_key,
+			tr::lng_exd_translate_llm_key,
+			true);
+		addField(
+			u"ai_translate_llm_base_url"_q,
+			tr::lng_exd_translate_llm_base_url,
+			tr::lng_exd_translate_llm_base_url,
+			false);
+		addField(
+			u"ai_translate_llm_model"_q,
+			tr::lng_exd_translate_llm_model,
+			tr::lng_exd_translate_llm_model,
+			false);
+	});
+	AddAbout(builder, tr::lng_exd_translate_llm_key_about());
+	AddAbout(builder, tr::lng_exd_translate_llm_base_url_about());
+	AddAbout(builder, tr::lng_exd_translate_llm_model_about());
+}
+
 void PartGeneral2(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
 	[[maybe_unused]] const auto settings = &Core::App().settings();
@@ -2005,6 +2113,9 @@ void PartGeneral2(SectionBuilder &builder) {
 			{
 				&tr::lng_exd_provider_telegram,
 				&tr::lng_exd_provider_google,
+				&tr::lng_exd_provider_deepl,
+				&tr::lng_exd_provider_yandex,
+				&tr::lng_exd_provider_llm,
 			});
 		builder.addButton({
 			.id = u"exd/translate_target"_q,
@@ -2077,7 +2188,9 @@ void PartGeneral2(SectionBuilder &builder) {
 			},
 		});
 	});
+	AddTranslateProviderKeys(builder);
 	AddAbout(builder, tr::lng_exd_translate_about());
+	AddAbout(builder, tr::lng_exd_translate_fallback_about());
 }
 
 void PartGeneral3(SectionBuilder &builder) {

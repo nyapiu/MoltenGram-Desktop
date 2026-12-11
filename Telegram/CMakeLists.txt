@@ -1741,6 +1741,8 @@ PRIVATE
     lang/lang_numbers_animation.h
     lang/lang_translator.cpp
     lang/lang_translator.h
+    lang/translate_molten_provider.cpp
+    lang/translate_molten_provider.h
     lang/translate_mtproto_provider.cpp
     lang/translate_mtproto_provider.h
     lang/translate_provider.cpp
